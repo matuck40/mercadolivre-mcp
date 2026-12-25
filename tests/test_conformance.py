@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from mercadolivre_mcp.server import SUPPORTED_PROTOCOL_VERSIONS, Server
-from mercadolivre_mcp.tools import TOOLS
+from mercadolivre_mcp.mcp_server.server import SUPPORTED_PROTOCOL_VERSIONS, Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
 
 SCHEMA = json.loads(
     (Path(__file__).parent / "fixtures" / "mcp-schema-2025-11-25.json").read_text(encoding="utf-8")

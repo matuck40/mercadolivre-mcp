@@ -1,5 +1,5 @@
-from mercadolivre_mcp.server import Server
-from mercadolivre_mcp.tools import TOOLS
+from mercadolivre_mcp.mcp_server.server import Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
 
 QUESTION = {
     "id": 123,

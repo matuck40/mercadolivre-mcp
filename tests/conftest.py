@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from fake_ml import FakeML
 
-from mercadolivre_mcp.auth import TokenStore
-from mercadolivre_mcp.client import MLClient
 from mercadolivre_mcp.config import Config
+from mercadolivre_mcp.mercadolivre.auth import TokenStore
+from mercadolivre_mcp.mercadolivre.client import MLClient
 
 
 @pytest.fixture

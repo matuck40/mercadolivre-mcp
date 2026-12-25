@@ -134,8 +134,8 @@ part of this repository.
 
 ## Protocol
 
-Newline-delimited JSON-RPC 2.0 over stdin and stdout, handled in `src/mercadolivre_mcp/server.py`.
-It implements `initialize`, `ping`, `tools/list` and `tools/call`. The supported protocol
+Newline-delimited JSON-RPC 2.0 over stdin and stdout, handled in
+`src/mercadolivre_mcp/mcp_server/server.py`. It implements `initialize`, `ping`, `tools/list` and `tools/call`. The supported protocol
 versions are `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`; if the client asks for
 another one, the server answers with `2025-11-25`. Conformance tests validate the responses
 against the official MCP JSON Schema for revision 2025-11-25, vendored under `tests/fixtures/`

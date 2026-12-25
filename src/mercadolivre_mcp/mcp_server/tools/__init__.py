@@ -1,7 +1,7 @@
-"""Tool registry. Later modules add their tools to ``TOOLS``."""
+"""Tool registry: ``TOOLS`` maps each tool name to its definition."""
 
 from .read import READ_TOOLS
-from .registry import Tool, validate_arguments
+from .tool import Tool, validate_arguments
 from .write import WRITE_TOOLS
 
 TOOLS: dict[str, Tool] = {}

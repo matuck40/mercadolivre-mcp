@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-from ..errors import ToolInputError
+from ...errors import ToolInputError
 from .read import ITEM_ID_PROP, _schema, summarize_item
-from .registry import Tool
+from .tool import Tool
 
 if TYPE_CHECKING:
-    from ..client import MLClient
+    from ...mercadolivre.client import MLClient
 
 WRITE = {
     "readOnlyHint": False,

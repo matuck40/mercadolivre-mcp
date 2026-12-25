@@ -5,9 +5,9 @@ from __future__ import annotations
 import secrets
 from typing import Any
 
+from ..config import Config
+from ..errors import APIError, AuthError, ToolInputError
 from .auth import TokenStore, access_token
-from .config import Config
-from .errors import APIError, AuthError, ToolInputError
 from .http import request
 
 _PATH_HINT = "Path must be a relative API path such as /items/MLB000000001"

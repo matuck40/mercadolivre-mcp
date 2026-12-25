@@ -1,6 +1,6 @@
-from mercadolivre_mcp.server import Server
-from mercadolivre_mcp.tools import TOOLS
-from mercadolivre_mcp.tools.write import build_update_request, merge_variations
+from mercadolivre_mcp.mcp_server.server import Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
+from mercadolivre_mcp.mcp_server.tools.write import build_update_request, merge_variations
 
 ITEM = {"id": "MLB000000001", "title": "Item", "price": 50, "status": "active"}
 ITEM_WITH_VARIATIONS = {**ITEM, "variations": [{"id": 1}, {"id": 2}, {"id": 3}]}

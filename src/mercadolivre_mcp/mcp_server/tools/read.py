@@ -6,11 +6,11 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlencode
 
-from ..errors import APIError
-from .registry import Tool
+from ...errors import APIError
+from .tool import Tool
 
 if TYPE_CHECKING:
-    from ..client import MLClient
+    from ...mercadolivre.client import MLClient
 
 READ_ONLY = {
     "readOnlyHint": True,
