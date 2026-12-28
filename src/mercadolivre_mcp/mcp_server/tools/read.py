@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
-from urllib.parse import quote, urlencode
 
 from ...errors import APIError
 from .tool import Tool
@@ -18,8 +17,6 @@ READ_ONLY = {
     "idempotentHint": True,
     "openWorldHint": True,
 }
-
-MULTIGET_CHUNK = 20
 
 
 def _schema(properties: dict | None = None, required: list[str] | None = None) -> dict:
@@ -77,7 +74,7 @@ def summarize_item(item: dict) -> dict:
 
 
 def get_account(client: MLClient, args: dict) -> dict:
-    me = client.get("/users/me")
+    me = client.get_account()
     reputation = me.get("seller_reputation") or {}
     return {
         "id": me.get("id"),
@@ -93,16 +90,10 @@ def list_items(client: MLClient, args: dict) -> dict:
     status = args.get("status", "active")
     limit = args.get("limit", 20)
     offset = args.get("offset", 0)
-    query = urlencode({"status": status, "limit": limit, "offset": offset})
-    found = client.get(f"/users/{client.user_id()}/items/search?{query}")
+    found = client.search_items(status=status, limit=limit, offset=offset)
     ids = found.get("results") or []
     total = (found.get("paging") or {}).get("total", len(ids))
-    items = []
-    for start in range(0, len(ids), MULTIGET_CHUNK):
-        chunk = ",".join(ids[start : start + MULTIGET_CHUNK])
-        for entry in client.get(f"/items?ids={chunk}"):
-            if entry.get("code") == 200:
-                items.append(summarize_item(entry["body"]))
+    items = [summarize_item(e["body"]) for e in client.get_items(ids) if e.get("code") == 200]
     return {
         "items": items,
         "total": total,
@@ -113,15 +104,15 @@ def list_items(client: MLClient, args: dict) -> dict:
 
 
 def get_item(client: MLClient, args: dict) -> dict:
-    item_id = quote(args["item_id"], safe="")
-    item = client.get(f"/items/{item_id}")
+    item_id = args["item_id"]
+    item = client.get_item(item_id)
     result = summarize_item(item)
     result["attributes"] = [
         {"id": a.get("id"), "name": a.get("name"), "value_name": a.get("value_name")}
         for a in item.get("attributes") or []
     ]
     try:
-        result["description"] = client.get(f"/items/{item_id}/description").get("plain_text")
+        result["description"] = client.get_item_description(item_id).get("plain_text")
     except APIError:
         result["description"] = None
     return result
@@ -130,7 +121,7 @@ def get_item(client: MLClient, args: dict) -> dict:
 def get_item_visits(client: MLClient, args: dict) -> dict:
     item_id = args["item_id"]
     days = args.get("days", 30)
-    data = client.get(f"/items/{quote(item_id, safe='')}/visits/time_window?last={days}&unit=day")
+    data = client.get_item_visits(item_id, days=days)
     return {
         "item_id": item_id,
         "days": days,
@@ -162,16 +153,12 @@ def orders_since(days: int, now: datetime | None = None) -> str:
 def list_questions(client: MLClient, args: dict) -> dict:
     limit = args.get("limit", 20)
     offset = args.get("offset", 0)
-    params = {
-        "seller_id": client.user_id(),
-        "status": args.get("status", "UNANSWERED"),
-        "api_version": 4,
-        "limit": limit,
-        "offset": offset,
-    }
-    if args.get("item_id"):
-        params["item"] = args["item_id"]
-    data = client.get(f"/questions/search?{urlencode(params)}")
+    data = client.search_questions(
+        status=args.get("status", "UNANSWERED"),
+        limit=limit,
+        offset=offset,
+        item_id=args.get("item_id"),
+    )
     raw = data.get("questions") or []
     total = data.get("total", (data.get("paging") or {}).get("total", len(raw)))
     return {
@@ -197,16 +184,7 @@ def list_orders(client: MLClient, args: dict) -> dict:
     days = args.get("days", 30)
     limit = args.get("limit", 50)
     offset = args.get("offset", 0)
-    query = urlencode(
-        {
-            "seller": client.user_id(),
-            "order.date_created.from": orders_since(days),
-            "sort": "date_desc",
-            "limit": limit,
-            "offset": offset,
-        }
-    )
-    data = client.get(f"/orders/search?{query}")
+    data = client.search_orders(since=orders_since(days), limit=limit, offset=offset)
     results = data.get("results") or []
     rows = []
     for order in results:

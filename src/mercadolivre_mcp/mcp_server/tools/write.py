@@ -69,7 +69,7 @@ def update_item(client: MLClient, args: dict) -> dict:
         raise ToolInputError("fields.variations must be a list of variation objects")
     if "variations" in fields and not all(isinstance(v, dict) for v in fields["variations"]):
         raise ToolInputError("every entry of fields.variations must be a variation object")
-    current = client.get(f"/items/{quote(item_id, safe='')}")
+    current = client.get_item(item_id)
     request = build_update_request({**current, "id": item_id}, fields)
     if not args.get("confirm", False):
         return {
@@ -173,7 +173,7 @@ def answer_question(client: MLClient, args: dict) -> dict:
     text = args["text"]
     if not text.strip():
         raise ToolInputError("text must contain more than whitespace")
-    question = client.get(f"/questions/{question_id}?api_version=4")
+    question = client.get_question(question_id)
     request = {
         "method": "POST",
         "path": "/answers",

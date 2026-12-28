@@ -1,9 +1,10 @@
-"""Authenticated Mercado Livre API client with a URL guard and one 401 retry."""
+"""Mercado Livre API client: one method per endpoint, a URL guard and one 401 retry."""
 
 from __future__ import annotations
 
 import secrets
 from typing import Any
+from urllib.parse import quote, urlencode
 
 from ..config import Config
 from ..errors import APIError, AuthError, ToolInputError
@@ -11,6 +12,14 @@ from .auth import TokenStore, access_token
 from .http import request
 
 _PATH_HINT = "Path must be a relative API path such as /items/MLB000000001"
+
+# The API accepts at most this many ids in one /items?ids= request.
+_MULTIGET_CHUNK = 20
+
+
+def _item_path(item_id: str) -> str:
+    """Path of one item; quoted so an id can never point at another endpoint."""
+    return f"/items/{quote(item_id, safe='')}"
 
 
 class MLClient:
@@ -77,4 +86,61 @@ class MLClient:
         stored = self.store.load().get("user_id")
         if stored is not None:
             return int(stored)
-        return int(self.get("/users/me")["id"])
+        return int(self.get_account()["id"])
+
+    # Read endpoints. Each returns the API's JSON as is; the tools choose what to show.
+
+    def get_account(self) -> dict:
+        return self.get("/users/me")
+
+    def search_items(self, *, status: str, limit: int, offset: int) -> dict:
+        """Ids of the seller's items; ``get_items`` fetches the items themselves."""
+        query = urlencode({"status": status, "limit": limit, "offset": offset})
+        return self.get(f"/users/{self.user_id()}/items/search?{query}")
+
+    def get_items(self, item_ids: list[str]) -> list[dict]:
+        """One ``{"code", "body"}`` entry per id, fetched in as few requests as allowed."""
+        entries: list[dict] = []
+        for start in range(0, len(item_ids), _MULTIGET_CHUNK):
+            chunk = ",".join(item_ids[start : start + _MULTIGET_CHUNK])
+            entries.extend(self.get(f"/items?ids={chunk}"))
+        return entries
+
+    def get_item(self, item_id: str) -> dict:
+        return self.get(_item_path(item_id))
+
+    def get_item_description(self, item_id: str) -> dict:
+        return self.get(f"{_item_path(item_id)}/description")
+
+    def get_item_visits(self, item_id: str, *, days: int) -> dict:
+        return self.get(f"{_item_path(item_id)}/visits/time_window?last={days}&unit=day")
+
+    def search_questions(
+        self, *, status: str, limit: int, offset: int, item_id: str | None = None
+    ) -> dict:
+        params = {
+            "seller_id": self.user_id(),
+            "status": status,
+            "api_version": 4,
+            "limit": limit,
+            "offset": offset,
+        }
+        if item_id:
+            params["item"] = item_id
+        return self.get(f"/questions/search?{urlencode(params)}")
+
+    def get_question(self, question_id: int) -> dict:
+        return self.get(f"/questions/{question_id}?api_version=4")
+
+    def search_orders(self, *, since: str, limit: int, offset: int) -> dict:
+        """Orders created from ``since`` (ISO 8601 with offset), newest first."""
+        query = urlencode(
+            {
+                "seller": self.user_id(),
+                "order.date_created.from": since,
+                "sort": "date_desc",
+                "limit": limit,
+                "offset": offset,
+            }
+        )
+        return self.get(f"/orders/search?{query}")
