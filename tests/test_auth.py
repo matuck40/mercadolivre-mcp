@@ -7,15 +7,15 @@ from pathlib import Path
 import pytest
 from fake_ml import FakeML
 
-from mercadolivre_mcp.auth import (
+from mercadolivre_mcp.config import Config
+from mercadolivre_mcp.errors import AuthError, ConfigError
+from mercadolivre_mcp.mercadolivre_client.auth import (
     TokenStore,
     access_token,
     authorization_url,
     exchange_code,
     refresh,
 )
-from mercadolivre_mcp.config import Config
-from mercadolivre_mcp.errors import AuthError, ConfigError
 
 NEW_TOKEN = {
     "access_token": "new-access",

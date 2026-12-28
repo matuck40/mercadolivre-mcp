@@ -13,8 +13,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .config import Config
-from .errors import AuthError
+from ..config import Config
+from ..errors import AuthError
 from .http import request
 
 TOKEN_FILE = "token.json"  # noqa: S105 - a file name, not a secret

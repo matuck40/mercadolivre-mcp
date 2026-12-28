@@ -6,10 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from ..errors import ToolInputError
+from ...errors import ToolInputError
 
 if TYPE_CHECKING:
-    from ..client import MLClient
+    from ...mercadolivre_client.client import MLClient
 
 
 @dataclass(frozen=True)

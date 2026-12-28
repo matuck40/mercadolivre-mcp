@@ -9,7 +9,7 @@ import urllib.request
 from collections.abc import Mapping
 from typing import Any
 
-from .errors import MLError
+from ..errors import MLError
 
 _MAX_TEXT = 500
 

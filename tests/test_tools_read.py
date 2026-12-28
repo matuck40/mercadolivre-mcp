@@ -2,9 +2,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from mercadolivre_mcp.server import Server
-from mercadolivre_mcp.tools import TOOLS
-from mercadolivre_mcp.tools.read import orders_since
+from mercadolivre_mcp.mcp_server.server import Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
+from mercadolivre_mcp.mcp_server.tools.read import orders_since
 
 ITEM_ID = "MLB000000001"
 

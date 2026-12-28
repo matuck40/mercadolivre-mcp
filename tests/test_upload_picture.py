@@ -1,5 +1,5 @@
-from mercadolivre_mcp.server import Server
-from mercadolivre_mcp.tools import TOOLS
+from mercadolivre_mcp.mcp_server.server import Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-body"
 JPEG = b"\xff\xd8\xff\xe0" + b"fake-jpeg-body"

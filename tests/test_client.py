@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 from fake_ml import FakeML
 
-from mercadolivre_mcp.auth import TokenStore
-from mercadolivre_mcp.client import MLClient
 from mercadolivre_mcp.config import Config
 from mercadolivre_mcp.errors import APIError, AuthError, ToolInputError
+from mercadolivre_mcp.mercadolivre_client.auth import TokenStore
+from mercadolivre_mcp.mercadolivre_client.client import MLClient
 
 
 def _token_route(fake_ml: FakeML) -> None:
@@ -68,7 +68,7 @@ def test_401_triggers_single_refresh_and_retry(client: MLClient, fake_ml: FakeML
 def test_401_retry_applies_to_put_with_identical_body(client: MLClient, fake_ml: FakeML) -> None:
     _token_route(fake_ml)
     _flaky(fake_ml, "PUT", "/items/MLB000000001")
-    assert client.put("/items/MLB000000001", {"price": 10}) == {"ok": True}
+    assert client.send(client.update_item_request("MLB000000001", {"price": 10})) == {"ok": True}
     puts = [r for r in fake_ml.requests if r.method == "PUT"]
     assert len(puts) == 2
     assert puts[0].body == puts[1].body
@@ -101,7 +101,7 @@ def test_user_id_falls_back_to_users_me(config: Config, store: TokenStore, fake_
 def test_upload_multipart(client: MLClient, fake_ml: FakeML) -> None:
     fake_ml.route("POST", "/pictures/items/upload", body={"id": "pic1"})
     data = b"\x89PNG\r\n\x1a\nbytes"
-    assert client.upload("/pictures/items/upload", data, "a.png", "image/png") == {"id": "pic1"}
+    assert client.upload_picture(data, "a.png", "image/png") == {"id": "pic1"}
     req = fake_ml.requests[0]
     assert req.headers["Content-Type"].startswith("multipart/form-data; boundary=")
     assert b'name="file"; filename="a.png"' in req.body

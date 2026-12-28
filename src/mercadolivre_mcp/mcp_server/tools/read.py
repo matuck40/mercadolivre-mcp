@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
-from urllib.parse import quote, urlencode
 
-from ..errors import APIError
-from .registry import Tool
+from ...errors import APIError
+from .common import ITEM_ID_PROP, object_schema, summarize_item
+from .tool import Tool
 
 if TYPE_CHECKING:
-    from ..client import MLClient
+    from ...mercadolivre_client.client import MLClient
 
 READ_ONLY = {
     "readOnlyHint": True,
@@ -19,65 +19,9 @@ READ_ONLY = {
     "openWorldHint": True,
 }
 
-MULTIGET_CHUNK = 20
-
-
-def _schema(properties: dict | None = None, required: list[str] | None = None) -> dict:
-    schema: dict = {"type": "object", "properties": properties or {}}
-    if required:
-        schema["required"] = required
-    schema["additionalProperties"] = False
-    return schema
-
-
-ITEM_ID_PROP = {
-    "type": "string",
-    "minLength": 1,
-    "description": "Item id, for example MLB000000001.",
-}
-
-
-def _variation_summary(variation: dict) -> dict:
-    combos = variation.get("attribute_combinations") or []
-    return {
-        "id": variation.get("id"),
-        "combination": ", ".join(str(c.get("value_name")) for c in combos),
-        "available_quantity": variation.get("available_quantity"),
-        "sold_quantity": variation.get("sold_quantity"),
-        "picture_ids": variation.get("picture_ids") or [],
-        "seller_sku": next(
-            (
-                a.get("value_name")
-                for a in variation.get("attributes") or []
-                if a.get("id") == "SELLER_SKU"
-            ),
-            None,
-        ),
-    }
-
-
-def summarize_item(item: dict) -> dict:
-    """Reduce a raw item payload to the fields the tools expose."""
-    return {
-        "id": item.get("id"),
-        "title": item.get("title"),
-        "status": item.get("status"),
-        "price": item.get("price"),
-        "listing_type_id": item.get("listing_type_id"),
-        "free_shipping": (item.get("shipping") or {}).get("free_shipping"),
-        "available_quantity": item.get("available_quantity"),
-        "sold_quantity": item.get("sold_quantity"),
-        "permalink": item.get("permalink"),
-        "category_id": item.get("category_id"),
-        "picture_ids": [p.get("id") for p in item.get("pictures") or []],
-        "video_id": item.get("video_id"),
-        "health": item.get("health"),
-        "variations": [_variation_summary(v) for v in item.get("variations") or []],
-    }
-
 
 def get_account(client: MLClient, args: dict) -> dict:
-    me = client.get("/users/me")
+    me = client.get_account()
     reputation = me.get("seller_reputation") or {}
     return {
         "id": me.get("id"),
@@ -93,16 +37,10 @@ def list_items(client: MLClient, args: dict) -> dict:
     status = args.get("status", "active")
     limit = args.get("limit", 20)
     offset = args.get("offset", 0)
-    query = urlencode({"status": status, "limit": limit, "offset": offset})
-    found = client.get(f"/users/{client.user_id()}/items/search?{query}")
+    found = client.search_items(status=status, limit=limit, offset=offset)
     ids = found.get("results") or []
     total = (found.get("paging") or {}).get("total", len(ids))
-    items = []
-    for start in range(0, len(ids), MULTIGET_CHUNK):
-        chunk = ",".join(ids[start : start + MULTIGET_CHUNK])
-        for entry in client.get(f"/items?ids={chunk}"):
-            if entry.get("code") == 200:
-                items.append(summarize_item(entry["body"]))
+    items = [summarize_item(e["body"]) for e in client.get_items(ids) if e.get("code") == 200]
     return {
         "items": items,
         "total": total,
@@ -113,15 +51,15 @@ def list_items(client: MLClient, args: dict) -> dict:
 
 
 def get_item(client: MLClient, args: dict) -> dict:
-    item_id = quote(args["item_id"], safe="")
-    item = client.get(f"/items/{item_id}")
+    item_id = args["item_id"]
+    item = client.get_item(item_id)
     result = summarize_item(item)
     result["attributes"] = [
         {"id": a.get("id"), "name": a.get("name"), "value_name": a.get("value_name")}
         for a in item.get("attributes") or []
     ]
     try:
-        result["description"] = client.get(f"/items/{item_id}/description").get("plain_text")
+        result["description"] = client.get_item_description(item_id).get("plain_text")
     except APIError:
         result["description"] = None
     return result
@@ -130,7 +68,7 @@ def get_item(client: MLClient, args: dict) -> dict:
 def get_item_visits(client: MLClient, args: dict) -> dict:
     item_id = args["item_id"]
     days = args.get("days", 30)
-    data = client.get(f"/items/{quote(item_id, safe='')}/visits/time_window?last={days}&unit=day")
+    data = client.get_item_visits(item_id, days=days)
     return {
         "item_id": item_id,
         "days": days,
@@ -162,16 +100,12 @@ def orders_since(days: int, now: datetime | None = None) -> str:
 def list_questions(client: MLClient, args: dict) -> dict:
     limit = args.get("limit", 20)
     offset = args.get("offset", 0)
-    params = {
-        "seller_id": client.user_id(),
-        "status": args.get("status", "UNANSWERED"),
-        "api_version": 4,
-        "limit": limit,
-        "offset": offset,
-    }
-    if args.get("item_id"):
-        params["item"] = args["item_id"]
-    data = client.get(f"/questions/search?{urlencode(params)}")
+    data = client.search_questions(
+        status=args.get("status", "UNANSWERED"),
+        limit=limit,
+        offset=offset,
+        item_id=args.get("item_id"),
+    )
     raw = data.get("questions") or []
     total = data.get("total", (data.get("paging") or {}).get("total", len(raw)))
     return {
@@ -197,16 +131,7 @@ def list_orders(client: MLClient, args: dict) -> dict:
     days = args.get("days", 30)
     limit = args.get("limit", 50)
     offset = args.get("offset", 0)
-    query = urlencode(
-        {
-            "seller": client.user_id(),
-            "order.date_created.from": orders_since(days),
-            "sort": "date_desc",
-            "limit": limit,
-            "offset": offset,
-        }
-    )
-    data = client.get(f"/orders/search?{query}")
+    data = client.search_orders(since=orders_since(days), limit=limit, offset=offset)
     results = data.get("results") or []
     rows = []
     for order in results:
@@ -255,7 +180,7 @@ READ_TOOLS = [
             "Read-only. Return the authenticated seller's id, nickname, reputation level, "
             "power seller status, transaction counts and metrics."
         ),
-        input_schema=_schema(),
+        input_schema=object_schema(),
         annotations=READ_ONLY,
         handler=get_account,
     ),
@@ -266,7 +191,7 @@ READ_TOOLS = [
             "Read-only. List the seller's items by status with a short summary of each "
             "(price, stock, sales, pictures, variations). Paginated with limit and offset."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "status": {
                     "type": "string",
@@ -299,7 +224,7 @@ READ_TOOLS = [
             "Read-only. Return one item with its summary, attributes and plain-text "
             "description (null when the item has no description)."
         ),
-        input_schema=_schema({"item_id": ITEM_ID_PROP}, required=["item_id"]),
+        input_schema=object_schema({"item_id": ITEM_ID_PROP}, required=["item_id"]),
         annotations=READ_ONLY,
         handler=get_item,
     ),
@@ -307,7 +232,7 @@ READ_TOOLS = [
         name="ml_get_item_visits",
         title="Get item visits",
         description="Read-only. Return daily visit counts for an item over the last N days.",
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "item_id": ITEM_ID_PROP,
                 "days": {
@@ -330,7 +255,7 @@ READ_TOOLS = [
             "Read-only. List buyer questions on the seller's items, filtered by status "
             "(UNANSWERED or ANSWERED) and optionally by item. Paginated with limit and offset."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "status": {
                     "type": "string",
@@ -365,7 +290,7 @@ READ_TOOLS = [
             "per order item (price, quantity, sale fee). Paginated by order with limit and "
             "offset."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "days": {
                     "type": "integer",
@@ -399,7 +324,7 @@ READ_TOOLS = [
             "Read-only. Send a GET request to a Mercado Livre API path and return the JSON "
             "response, for example /categories/MLB1234. Only paths on the API host are allowed."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "path": {
                     "type": "string",

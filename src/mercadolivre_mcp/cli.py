@@ -10,18 +10,18 @@ import urllib.parse
 from typing import TextIO
 
 from mercadolivre_mcp import __version__
-from mercadolivre_mcp.auth import (
+from mercadolivre_mcp.config import Config
+from mercadolivre_mcp.errors import AuthError, MLError
+from mercadolivre_mcp.mcp_server.server import Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
+from mercadolivre_mcp.mercadolivre_client.auth import (
     TokenStore,
     authorization_url,
     exchange_code,
     load_oauth_state,
     save_oauth_state,
 )
-from mercadolivre_mcp.client import MLClient
-from mercadolivre_mcp.config import Config
-from mercadolivre_mcp.errors import AuthError, MLError
-from mercadolivre_mcp.server import Server
-from mercadolivre_mcp.tools import TOOLS
+from mercadolivre_mcp.mercadolivre_client.client import MLClient
 
 
 def _build_parser() -> argparse.ArgumentParser:

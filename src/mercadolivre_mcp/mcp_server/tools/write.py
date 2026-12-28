@@ -6,14 +6,14 @@ import os
 import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import quote
 
-from ..errors import ToolInputError
-from .read import ITEM_ID_PROP, _schema, summarize_item
-from .registry import Tool
+from ...errors import MLError, ToolInputError
+from ...mercadolivre_client.client import PICTURE_UPLOAD_PATH
+from .common import ITEM_ID_PROP, object_schema, summarize_item
+from .tool import Tool
 
 if TYPE_CHECKING:
-    from ..client import MLClient
+    from ...mercadolivre_client.client import MLClient
 
 WRITE = {
     "readOnlyHint": False,
@@ -49,17 +49,6 @@ def merge_variations(current: list[dict], requested: list[dict]) -> list[dict]:
     return merged
 
 
-def build_update_request(current_item: dict, fields: dict) -> dict:
-    """The exact PUT for ``fields`` against the item in its current state."""
-    body = dict(fields)
-    if "variations" in fields:
-        body["variations"] = merge_variations(
-            current_item.get("variations") or [], fields["variations"]
-        )
-    path = f"/items/{quote(str(current_item['id']), safe='')}"
-    return {"method": "PUT", "path": path, "body": body}
-
-
 def update_item(client: MLClient, args: dict) -> dict:
     item_id = args["item_id"]
     fields = args["fields"]
@@ -69,25 +58,32 @@ def update_item(client: MLClient, args: dict) -> dict:
         raise ToolInputError("fields.variations must be a list of variation objects")
     if "variations" in fields and not all(isinstance(v, dict) for v in fields["variations"]):
         raise ToolInputError("every entry of fields.variations must be a variation object")
-    current = client.get(f"/items/{quote(item_id, safe='')}")
-    request = build_update_request({**current, "id": item_id}, fields)
+    current = client.get_item(item_id)
+    # Never write over an item we could not read: there would be no real "before" to approve.
+    if not isinstance(current, dict):
+        raise MLError(f"Unexpected response reading item {item_id}; nothing was changed")
+    body = dict(fields)
+    if "variations" in fields:
+        body["variations"] = merge_variations(current.get("variations") or [], fields["variations"])
+    # One builder for both modes, so what the preview shows and what confirm sends cannot drift.
+    request = client.update_item_request(item_id, body)
     if not args.get("confirm", False):
         return {
             "preview": True,
             "item_id": item_id,
-            "request": request,
+            "request": request.to_dict(),
             "before": {k: current.get(k) for k in fields},
-            "after": request["body"],
+            "after": request.body,
             "notice": (
                 "Nothing was changed. Show this preview to the user and call again "
                 "with confirm=true only after they approve it."
             ),
         }
-    response = client.put(request["path"], request["body"])
+    response = client.send(request)
     return {
         "preview": False,
         "item_id": item_id,
-        "request": request,
+        "request": request.to_dict(),
         "result": summarize_item(response),
     }
 
@@ -139,9 +135,6 @@ def _read_picture(file_path: str) -> tuple[Path, bytes, str]:
     return path, data, content_type
 
 
-UPLOAD_PATH = "/pictures/items/upload"
-
-
 def upload_picture(client: MLClient, args: dict) -> dict:
     # The file guard runs first in both modes, so a refused file never reaches a preview.
     path, data, content_type = _read_picture(args["file_path"])
@@ -151,13 +144,13 @@ def upload_picture(client: MLClient, args: dict) -> dict:
             "file_path": args["file_path"],
             "content_type": content_type,
             "size_bytes": len(data),
-            "request": {"method": "POST", "path": UPLOAD_PATH},
+            "request": {"method": "POST", "path": PICTURE_UPLOAD_PATH},
             "notice": (
                 "Nothing was uploaded. Show this preview to the user and call again "
                 "with confirm=true only after they approve it."
             ),
         }
-    resp = client.upload(UPLOAD_PATH, data, path.name, content_type)
+    resp = client.upload_picture(data, path.name, content_type)
     return {
         "picture_id": resp["id"],
         "max_size": resp.get("max_size"),
@@ -173,17 +166,13 @@ def answer_question(client: MLClient, args: dict) -> dict:
     text = args["text"]
     if not text.strip():
         raise ToolInputError("text must contain more than whitespace")
-    question = client.get(f"/questions/{question_id}?api_version=4")
-    request = {
-        "method": "POST",
-        "path": "/answers",
-        "body": {"question_id": question_id, "text": text},
-    }
+    question = client.get_question(question_id)
+    request = client.answer_question_request(question_id, text)
     if not args.get("confirm", False):
         return {
             "preview": True,
             "question_id": question_id,
-            "request": request,
+            "request": request.to_dict(),
             "before": {
                 "question": question.get("text"),
                 "status": question.get("status"),
@@ -195,11 +184,11 @@ def answer_question(client: MLClient, args: dict) -> dict:
                 "with confirm=true only after they approve it."
             ),
         }
-    response = client.post(request["path"], request["body"])
+    response = client.send(request)
     return {
         "preview": False,
         "question_id": question_id,
-        "request": request,
+        "request": request.to_dict(),
         "result": response,
     }
 
@@ -217,7 +206,7 @@ WRITE_TOOLS = [
             "the item's other variations, because Mercado Livre deletes any variation "
             "missing from the request."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "item_id": ITEM_ID_PROP,
                 "fields": {
@@ -253,7 +242,7 @@ WRITE_TOOLS = [
             "a preview (file, type and size), show that preview to the user, and call again "
             "with confirm=true only after their explicit approval."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "file_path": {
                     "type": "string",
@@ -284,7 +273,7 @@ WRITE_TOOLS = [
             "preview to the user, and call again with confirm=true only after their "
             "explicit approval."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "question_id": {
                     "type": "integer",

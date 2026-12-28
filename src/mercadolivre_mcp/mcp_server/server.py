@@ -8,12 +8,12 @@ import traceback
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, TextIO
 
-from . import __version__
-from .errors import MLError, ToolInputError
-from .tools.registry import Tool, validate_arguments
+from .. import __version__
+from ..errors import MLError, ToolInputError
+from .tools.tool import Tool, validate_arguments
 
 if TYPE_CHECKING:
-    from .client import MLClient
+    from ..mercadolivre_client.client import MLClient
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 SERVER_NAME = "mercadolivre-mcp"

@@ -3,8 +3,8 @@ import json
 
 from mercadolivre_mcp import __version__
 from mercadolivre_mcp.errors import APIError
-from mercadolivre_mcp.server import SERVER_NAME, SUPPORTED_PROTOCOL_VERSIONS, Server
-from mercadolivre_mcp.tools import Tool
+from mercadolivre_mcp.mcp_server.server import SERVER_NAME, SUPPORTED_PROTOCOL_VERSIONS, Server
+from mercadolivre_mcp.mcp_server.tools import Tool
 
 ECHO_SCHEMA = {
     "type": "object",

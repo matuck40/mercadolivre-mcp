@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from mercadolivre_mcp.tools import TOOLS
+from mercadolivre_mcp.mcp_server.tools import TOOLS
 
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = Path(__file__).resolve().parent

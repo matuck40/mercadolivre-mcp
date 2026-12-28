@@ -1,6 +1,8 @@
-from mercadolivre_mcp.server import Server
-from mercadolivre_mcp.tools import TOOLS
-from mercadolivre_mcp.tools.write import build_update_request, merge_variations
+import pytest
+
+from mercadolivre_mcp.mcp_server.server import Server
+from mercadolivre_mcp.mcp_server.tools import TOOLS
+from mercadolivre_mcp.mcp_server.tools.write import merge_variations
 
 ITEM = {"id": "MLB000000001", "title": "Item", "price": 50, "status": "active"}
 ITEM_WITH_VARIATIONS = {**ITEM, "variations": [{"id": 1}, {"id": 2}, {"id": 3}]}
@@ -176,11 +178,21 @@ def test_put_error_is_is_error(client, fake_ml):
     assert "bad price" in result["content"][0]["text"]
 
 
-def test_merge_and_build_helpers():
+@pytest.mark.parametrize("confirm", [False, True])
+@pytest.mark.parametrize("body", [None, "oops", []])
+def test_nothing_is_written_when_the_current_item_is_not_an_object(client, fake_ml, body, confirm):
+    route_item(fake_ml)
+    fake_ml.route("GET", "/items/MLB000000001", body=body)
+    args = {"item_id": "MLB000000001", "fields": {"price": 59.9}, "confirm": confirm}
+    result = run(client, args)
+    assert fake_ml.writes() == []
+    assert result["isError"] is True
+    assert "nothing was changed" in result["content"][0]["text"]
+
+
+def test_merge_variations_appends_the_missing_ids():
     merged = merge_variations([{"id": 1}, {"id": 2}], [{"id": 2, "x": 1}])
     assert merged == [{"id": 2, "x": 1}, {"id": 1}]
-    request = build_update_request({"id": "MLB000000001"}, {"price": 1})
-    assert request == {"method": "PUT", "path": "/items/MLB000000001", "body": {"price": 1}}
 
 
 def test_tool_order_and_description():
