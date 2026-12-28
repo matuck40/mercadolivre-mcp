@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/logo.svg" width="112" height="112" alt="mercadolivre-mcp logo: a price tag with a check mark">
+</p>
+
 <h1 align="center">mercadolivre-mcp</h1>
 
 <p align="center">
@@ -65,23 +69,7 @@ Seven tools read and three write.
 calls external tools. This program is a **server** to the agent and a **client** of Mercado Livre,
 and each role has its own package:
 
-```text
-  Claude Code, Claude Desktop, ...
-        |  JSON-RPC over stdin and stdout
-        v
-  mcp_server/             serves the agent
-    server.py             protocol: initialize, ping, tools/list, tools/call
-    tools/                what each tool accepts, returns and previews
-        |  client.get_item("MLB000000001")
-        v
-  mercadolivre_client/    calls Mercado Livre
-    client.py             one method per endpoint
-    auth.py               OAuth token: storage and refresh
-    http.py               sends the request
-        |  HTTPS
-        v
-  api.mercadolibre.com
-```
+![Architecture: the agent calls mcp_server, which calls mercadolivre_client, which calls the Mercado Livre API; the write request is only sent with confirm: true](docs/architecture.svg)
 
 - **One direction.** `mcp_server` imports `mercadolivre_client`, never the reverse, so the client
   knows nothing about MCP.
