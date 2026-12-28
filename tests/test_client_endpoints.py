@@ -70,3 +70,33 @@ def test_get_items_asks_for_at_most_twenty_ids_per_request(client, fake_ml):
 def test_item_id_cannot_change_the_path(client, fake_ml):
     fake_ml.route("GET", "/items/a%2F..%2Fb%3Fx", body={"ok": True})
     assert client.get_item("a/../b?x") == {"ok": True}
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (
+            lambda c: c.update_item_request(ITEM, {"price": 59.9}),
+            {"method": "PUT", "path": f"/items/{ITEM}", "body": {"price": 59.9}},
+        ),
+        (
+            lambda c: c.answer_question_request(77, "Sim!"),
+            {
+                "method": "POST",
+                "path": "/answers",
+                "body": {"question_id": 77, "text": "Sim!"},
+            },
+        ),
+    ],
+)
+def test_write_request_is_built_without_sending_then_sent_as_shown(
+    client, fake_ml, build, expected
+):
+    fake_ml.route(expected["method"], expected["path"], body={"ok": True})
+    request = build(client)
+    assert fake_ml.requests == []
+    assert request.to_dict() == expected
+
+    assert client.send(request) == {"ok": True}
+    (req,) = fake_ml.requests
+    assert {"method": req.method, "path": req.path, "body": req.json} == expected

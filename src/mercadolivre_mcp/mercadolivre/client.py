@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -15,6 +16,20 @@ _PATH_HINT = "Path must be a relative API path such as /items/MLB000000001"
 
 # The API accepts at most this many ids in one /items?ids= request.
 _MULTIGET_CHUNK = 20
+
+PICTURE_UPLOAD_PATH = "/pictures/items/upload"
+
+
+@dataclass(frozen=True)
+class WriteRequest:
+    """A write that was built but not sent, so a preview can show exactly what would go out."""
+
+    method: str
+    path: str
+    body: dict
+
+    def to_dict(self) -> dict:
+        return {"method": self.method, "path": self.path, "body": self.body}
 
 
 def _item_path(item_id: str) -> str:
@@ -60,13 +75,11 @@ class MLClient:
     def get(self, path: str) -> Any:
         return self._send("GET", path)
 
-    def put(self, path: str, body: Any) -> Any:
-        return self._send("PUT", path, json_body=body)
+    def send(self, request: WriteRequest) -> Any:
+        """Send a built write, unchanged. The only way to PUT or POST JSON to the API."""
+        return self._send(request.method, request.path, json_body=request.body)
 
-    def post(self, path: str, body: Any) -> Any:
-        return self._send("POST", path, json_body=body)
-
-    def upload(self, path: str, data: bytes, filename: str, content_type: str) -> Any:
+    def upload_picture(self, data: bytes, filename: str, content_type: str) -> dict:
         boundary = secrets.token_hex(16)
         filename = filename.translate({ord('"'): "_", ord("\r"): "_", ord("\n"): "_"})
         head = (
@@ -77,7 +90,7 @@ class MLClient:
         payload = head + data + f"\r\n--{boundary}--\r\n".encode()
         return self._send(
             "POST",
-            path,
+            PICTURE_UPLOAD_PATH,
             raw=payload,
             content_type=f"multipart/form-data; boundary={boundary}",
         )
@@ -144,3 +157,11 @@ class MLClient:
             }
         )
         return self.get(f"/orders/search?{query}")
+
+    # Write endpoints. These only build the request; ``send`` is what changes anything.
+
+    def update_item_request(self, item_id: str, body: dict) -> WriteRequest:
+        return WriteRequest("PUT", _item_path(item_id), body)
+
+    def answer_question_request(self, question_id: int, text: str) -> WriteRequest:
+        return WriteRequest("POST", "/answers", {"question_id": question_id, "text": text})

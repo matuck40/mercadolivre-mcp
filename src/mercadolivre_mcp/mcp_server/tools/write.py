@@ -6,9 +6,9 @@ import os
 import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import quote
 
 from ...errors import ToolInputError
+from ...mercadolivre.client import PICTURE_UPLOAD_PATH
 from .read import ITEM_ID_PROP, _schema, summarize_item
 from .tool import Tool
 
@@ -49,17 +49,6 @@ def merge_variations(current: list[dict], requested: list[dict]) -> list[dict]:
     return merged
 
 
-def build_update_request(current_item: dict, fields: dict) -> dict:
-    """The exact PUT for ``fields`` against the item in its current state."""
-    body = dict(fields)
-    if "variations" in fields:
-        body["variations"] = merge_variations(
-            current_item.get("variations") or [], fields["variations"]
-        )
-    path = f"/items/{quote(str(current_item['id']), safe='')}"
-    return {"method": "PUT", "path": path, "body": body}
-
-
 def update_item(client: MLClient, args: dict) -> dict:
     item_id = args["item_id"]
     fields = args["fields"]
@@ -70,24 +59,28 @@ def update_item(client: MLClient, args: dict) -> dict:
     if "variations" in fields and not all(isinstance(v, dict) for v in fields["variations"]):
         raise ToolInputError("every entry of fields.variations must be a variation object")
     current = client.get_item(item_id)
-    request = build_update_request({**current, "id": item_id}, fields)
+    body = dict(fields)
+    if "variations" in fields:
+        body["variations"] = merge_variations(current.get("variations") or [], fields["variations"])
+    # One builder for both modes, so what the preview shows and what confirm sends cannot drift.
+    request = client.update_item_request(item_id, body)
     if not args.get("confirm", False):
         return {
             "preview": True,
             "item_id": item_id,
-            "request": request,
+            "request": request.to_dict(),
             "before": {k: current.get(k) for k in fields},
-            "after": request["body"],
+            "after": request.body,
             "notice": (
                 "Nothing was changed. Show this preview to the user and call again "
                 "with confirm=true only after they approve it."
             ),
         }
-    response = client.put(request["path"], request["body"])
+    response = client.send(request)
     return {
         "preview": False,
         "item_id": item_id,
-        "request": request,
+        "request": request.to_dict(),
         "result": summarize_item(response),
     }
 
@@ -139,9 +132,6 @@ def _read_picture(file_path: str) -> tuple[Path, bytes, str]:
     return path, data, content_type
 
 
-UPLOAD_PATH = "/pictures/items/upload"
-
-
 def upload_picture(client: MLClient, args: dict) -> dict:
     # The file guard runs first in both modes, so a refused file never reaches a preview.
     path, data, content_type = _read_picture(args["file_path"])
@@ -151,13 +141,13 @@ def upload_picture(client: MLClient, args: dict) -> dict:
             "file_path": args["file_path"],
             "content_type": content_type,
             "size_bytes": len(data),
-            "request": {"method": "POST", "path": UPLOAD_PATH},
+            "request": {"method": "POST", "path": PICTURE_UPLOAD_PATH},
             "notice": (
                 "Nothing was uploaded. Show this preview to the user and call again "
                 "with confirm=true only after they approve it."
             ),
         }
-    resp = client.upload(UPLOAD_PATH, data, path.name, content_type)
+    resp = client.upload_picture(data, path.name, content_type)
     return {
         "picture_id": resp["id"],
         "max_size": resp.get("max_size"),
@@ -174,16 +164,12 @@ def answer_question(client: MLClient, args: dict) -> dict:
     if not text.strip():
         raise ToolInputError("text must contain more than whitespace")
     question = client.get_question(question_id)
-    request = {
-        "method": "POST",
-        "path": "/answers",
-        "body": {"question_id": question_id, "text": text},
-    }
+    request = client.answer_question_request(question_id, text)
     if not args.get("confirm", False):
         return {
             "preview": True,
             "question_id": question_id,
-            "request": request,
+            "request": request.to_dict(),
             "before": {
                 "question": question.get("text"),
                 "status": question.get("status"),
@@ -195,11 +181,11 @@ def answer_question(client: MLClient, args: dict) -> dict:
                 "with confirm=true only after they approve it."
             ),
         }
-    response = client.post(request["path"], request["body"])
+    response = client.send(request)
     return {
         "preview": False,
         "question_id": question_id,
-        "request": request,
+        "request": request.to_dict(),
         "result": response,
     }
 
