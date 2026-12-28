@@ -214,9 +214,9 @@ gitleaks.
 
 Version 0.1.0.
 
-- **Tested live:** on 2026-10-18, against a real seller account, only `ml_get_account`,
-  `ml_list_items`, `ml_get_item` and the preview of `ml_update_item`. **No write has been confirmed
-  against the live API.** The code was reorganized after that date and has not been run live since.
+- **Tested live:** on 2026-12-28, against a real seller account: `ml_get_account`, `ml_list_items`,
+  `ml_get_item` and the preview of `ml_update_item` (the price was unchanged afterwards). **No write
+  has been confirmed against the live API**, and the other tools have only run against the fake one.
 - **Brazil only:** the authorization URL is the Brazil site (`auth.mercadolivre.com.br`).
 - **Run it on the seller's own machine:** in practice the API has refused requests from some cloud
   IP ranges.
