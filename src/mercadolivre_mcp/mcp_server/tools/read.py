@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from ...errors import APIError
+from .common import ITEM_ID_PROP, object_schema, summarize_item
 from .tool import Tool
 
 if TYPE_CHECKING:
@@ -17,60 +18,6 @@ READ_ONLY = {
     "idempotentHint": True,
     "openWorldHint": True,
 }
-
-
-def _schema(properties: dict | None = None, required: list[str] | None = None) -> dict:
-    schema: dict = {"type": "object", "properties": properties or {}}
-    if required:
-        schema["required"] = required
-    schema["additionalProperties"] = False
-    return schema
-
-
-ITEM_ID_PROP = {
-    "type": "string",
-    "minLength": 1,
-    "description": "Item id, for example MLB000000001.",
-}
-
-
-def _variation_summary(variation: dict) -> dict:
-    combos = variation.get("attribute_combinations") or []
-    return {
-        "id": variation.get("id"),
-        "combination": ", ".join(str(c.get("value_name")) for c in combos),
-        "available_quantity": variation.get("available_quantity"),
-        "sold_quantity": variation.get("sold_quantity"),
-        "picture_ids": variation.get("picture_ids") or [],
-        "seller_sku": next(
-            (
-                a.get("value_name")
-                for a in variation.get("attributes") or []
-                if a.get("id") == "SELLER_SKU"
-            ),
-            None,
-        ),
-    }
-
-
-def summarize_item(item: dict) -> dict:
-    """Reduce a raw item payload to the fields the tools expose."""
-    return {
-        "id": item.get("id"),
-        "title": item.get("title"),
-        "status": item.get("status"),
-        "price": item.get("price"),
-        "listing_type_id": item.get("listing_type_id"),
-        "free_shipping": (item.get("shipping") or {}).get("free_shipping"),
-        "available_quantity": item.get("available_quantity"),
-        "sold_quantity": item.get("sold_quantity"),
-        "permalink": item.get("permalink"),
-        "category_id": item.get("category_id"),
-        "picture_ids": [p.get("id") for p in item.get("pictures") or []],
-        "video_id": item.get("video_id"),
-        "health": item.get("health"),
-        "variations": [_variation_summary(v) for v in item.get("variations") or []],
-    }
 
 
 def get_account(client: MLClient, args: dict) -> dict:
@@ -233,7 +180,7 @@ READ_TOOLS = [
             "Read-only. Return the authenticated seller's id, nickname, reputation level, "
             "power seller status, transaction counts and metrics."
         ),
-        input_schema=_schema(),
+        input_schema=object_schema(),
         annotations=READ_ONLY,
         handler=get_account,
     ),
@@ -244,7 +191,7 @@ READ_TOOLS = [
             "Read-only. List the seller's items by status with a short summary of each "
             "(price, stock, sales, pictures, variations). Paginated with limit and offset."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "status": {
                     "type": "string",
@@ -277,7 +224,7 @@ READ_TOOLS = [
             "Read-only. Return one item with its summary, attributes and plain-text "
             "description (null when the item has no description)."
         ),
-        input_schema=_schema({"item_id": ITEM_ID_PROP}, required=["item_id"]),
+        input_schema=object_schema({"item_id": ITEM_ID_PROP}, required=["item_id"]),
         annotations=READ_ONLY,
         handler=get_item,
     ),
@@ -285,7 +232,7 @@ READ_TOOLS = [
         name="ml_get_item_visits",
         title="Get item visits",
         description="Read-only. Return daily visit counts for an item over the last N days.",
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "item_id": ITEM_ID_PROP,
                 "days": {
@@ -308,7 +255,7 @@ READ_TOOLS = [
             "Read-only. List buyer questions on the seller's items, filtered by status "
             "(UNANSWERED or ANSWERED) and optionally by item. Paginated with limit and offset."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "status": {
                     "type": "string",
@@ -343,7 +290,7 @@ READ_TOOLS = [
             "per order item (price, quantity, sale fee). Paginated by order with limit and "
             "offset."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "days": {
                     "type": "integer",
@@ -377,7 +324,7 @@ READ_TOOLS = [
             "Read-only. Send a GET request to a Mercado Livre API path and return the JSON "
             "response, for example /categories/MLB1234. Only paths on the API host are allowed."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "path": {
                     "type": "string",

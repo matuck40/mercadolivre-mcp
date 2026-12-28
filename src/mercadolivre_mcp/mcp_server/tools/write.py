@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from ...errors import MLError, ToolInputError
 from ...mercadolivre_client.client import PICTURE_UPLOAD_PATH
-from .read import ITEM_ID_PROP, _schema, summarize_item
+from .common import ITEM_ID_PROP, object_schema, summarize_item
 from .tool import Tool
 
 if TYPE_CHECKING:
@@ -206,7 +206,7 @@ WRITE_TOOLS = [
             "the item's other variations, because Mercado Livre deletes any variation "
             "missing from the request."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "item_id": ITEM_ID_PROP,
                 "fields": {
@@ -242,7 +242,7 @@ WRITE_TOOLS = [
             "a preview (file, type and size), show that preview to the user, and call again "
             "with confirm=true only after their explicit approval."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "file_path": {
                     "type": "string",
@@ -273,7 +273,7 @@ WRITE_TOOLS = [
             "preview to the user, and call again with confirm=true only after their "
             "explicit approval."
         ),
-        input_schema=_schema(
+        input_schema=object_schema(
             {
                 "question_id": {
                     "type": "integer",
