@@ -7,7 +7,7 @@ import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...errors import ToolInputError
+from ...errors import MLError, ToolInputError
 from ...mercadolivre.client import PICTURE_UPLOAD_PATH
 from .read import ITEM_ID_PROP, _schema, summarize_item
 from .tool import Tool
@@ -59,6 +59,9 @@ def update_item(client: MLClient, args: dict) -> dict:
     if "variations" in fields and not all(isinstance(v, dict) for v in fields["variations"]):
         raise ToolInputError("every entry of fields.variations must be a variation object")
     current = client.get_item(item_id)
+    # Never write over an item we could not read: there would be no real "before" to approve.
+    if not isinstance(current, dict):
+        raise MLError(f"Unexpected response reading item {item_id}; nothing was changed")
     body = dict(fields)
     if "variations" in fields:
         body["variations"] = merge_variations(current.get("variations") or [], fields["variations"])

@@ -1,6 +1,6 @@
 # mercadolivre-mcp
 
-[![CI](https://github.com/matuck40/mercadolivre-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matuck40/mercadolivre-mcp/actions/workflows/ci.yml) **208 tests**, run against a local fake API.
+[![CI](https://github.com/matuck40/mercadolivre-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matuck40/mercadolivre-mcp/actions/workflows/ci.yml) **214 tests**, run against a local fake API.
 
 A stdio [Model Context Protocol](https://modelcontextprotocol.io) server for the Mercado Livre
 seller API. It lets an MCP client (Claude Code, Claude Desktop, ...) read your account, listings,
