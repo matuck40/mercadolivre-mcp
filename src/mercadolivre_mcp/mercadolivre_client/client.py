@@ -14,7 +14,7 @@ from .http import request
 
 _PATH_HINT = "Path must be a relative API path such as /items/MLB000000001"
 
-# The API accepts at most this many ids in one /items?ids= request.
+# Ids per /items/bulk request: the limit of /items?ids=, which it replaced (now 410 Gone).
 _MULTIGET_CHUNK = 20
 
 PICTURE_UPLOAD_PATH = "/pictures/items/upload"
@@ -112,11 +112,11 @@ class MLClient:
         return self.get(f"/users/{self.user_id()}/items/search?{query}")
 
     def get_items(self, item_ids: list[str]) -> list[dict]:
-        """One ``{"code", "body"}`` entry per id, fetched in as few requests as allowed."""
+        """One ``{"id", "status_code", "body"}`` entry per id, in chunks."""
         entries: list[dict] = []
         for start in range(0, len(item_ids), _MULTIGET_CHUNK):
             chunk = ",".join(item_ids[start : start + _MULTIGET_CHUNK])
-            entries.extend(self.get(f"/items?ids={chunk}"))
+            entries.extend(self.get(f"/items/bulk?ids={chunk}"))
         return entries
 
     def get_item(self, item_id: str) -> dict:
