@@ -58,9 +58,9 @@ def route_search(fake_ml, ids, total=None):
 def route_multiget(fake_ml):
     def handler(req):
         ids = req.query["ids"][0].split(",")
-        return 200, [{"code": 200, "body": raw_item(int(i[3:]))} for i in ids]
+        return 200, [{"id": i, "status_code": 200, "body": raw_item(int(i[3:]))} for i in ids]
 
-    fake_ml.route("GET", "/items", handler=handler)
+    fake_ml.route("GET", "/items/bulk", handler=handler)
 
 
 def test_get_account(fake_ml, client):
@@ -107,7 +107,7 @@ def test_list_items_chunks_multiget_by_20(fake_ml, client):
     route_search(fake_ml, ids)
     route_multiget(fake_ml)
     data = ok(client, "ml_list_items", {"limit": 50})
-    multigets = [r for r in fake_ml.requests if r.path == "/items"]
+    multigets = [r for r in fake_ml.requests if r.path == "/items/bulk"]
     assert [len(r.query["ids"][0].split(",")) for r in multigets] == [20, 5]
     assert len(data["items"]) == 25
 
@@ -125,18 +125,28 @@ def test_list_items_skips_failed_multiget_entries(fake_ml, client):
     route_search(fake_ml, ["MLB000000001", "MLB000000002"])
     fake_ml.route(
         "GET",
-        "/items",
-        body=[{"code": 404, "body": {"message": "gone"}}, {"code": 200, "body": raw_item(2)}],
+        "/items/bulk",
+        body=[
+            {"id": "MLB000000001", "status_code": 404},
+            {"id": "MLB000000002", "status_code": 200, "body": raw_item(2)},
+        ],
     )
     data = ok(client, "ml_list_items")
     assert [i["id"] for i in data["items"]] == ["MLB000000002"]
+
+
+def test_list_items_fails_loudly_when_the_entry_format_changes(fake_ml, client):
+    # A renamed status field must not look like an empty store.
+    route_search(fake_ml, ["MLB000000001"])
+    fake_ml.route("GET", "/items/bulk", body=[{"code": 200, "body": raw_item(1)}])
+    assert run(client, "ml_list_items", {})["isError"] is True
 
 
 def test_list_items_empty(fake_ml, client):
     route_search(fake_ml, [])
     data = ok(client, "ml_list_items")
     assert data == {"items": [], "total": 0, "offset": 0, "limit": 20, "has_more": False}
-    assert not [r for r in fake_ml.requests if r.path == "/items"]
+    assert not [r for r in fake_ml.requests if r.path == "/items/bulk"]
 
 
 def test_list_items_rejects_bad_status(fake_ml, client):

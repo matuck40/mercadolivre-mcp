@@ -44,7 +44,7 @@ answers with a preview instead of changing anything:
 
 | Preview by default | Token stays on the API host | Tested without the network |
 |---|---|---|
-| The 3 write tools send no write request until they are called with `confirm: true` | Redirects are never followed, so the bearer token is not re-sent to another host | 214 tests against a local fake API, plus validation against the official MCP schema |
+| The 3 write tools send no write request until they are called with `confirm: true` | Redirects are never followed, so the bearer token is not re-sent to another host | 215 tests against a local fake API, plus validation against the official MCP schema |
 
 ## Tools
 

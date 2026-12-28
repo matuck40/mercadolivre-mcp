@@ -40,7 +40,8 @@ def list_items(client: MLClient, args: dict) -> dict:
     found = client.search_items(status=status, limit=limit, offset=offset)
     ids = found.get("results") or []
     total = (found.get("paging") or {}).get("total", len(ids))
-    items = [summarize_item(e["body"]) for e in client.get_items(ids) if e.get("code") == 200]
+    # ["status_code"], not .get(): if the API renames it, fail instead of listing nothing.
+    items = [summarize_item(e["body"]) for e in client.get_items(ids) if e["status_code"] == 200]
     return {
         "items": items,
         "total": total,

@@ -59,8 +59,11 @@ def test_read_method_calls_its_endpoint(client, fake_ml, call, path, query):
 def test_get_items_asks_for_at_most_twenty_ids_per_request(client, fake_ml):
     fake_ml.route(
         "GET",
-        "/items",
-        handler=lambda r: (200, [{"code": 200, "id": i} for i in r.query["ids"][0].split(",")]),
+        "/items/bulk",
+        handler=lambda r: (
+            200,
+            [{"status_code": 200, "id": i} for i in r.query["ids"][0].split(",")],
+        ),
     )
     ids = [f"MLB{n}" for n in range(45)]
     assert [entry["id"] for entry in client.get_items(ids)] == ids
