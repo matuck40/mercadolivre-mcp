@@ -9,7 +9,7 @@ from ...errors import APIError
 from .tool import Tool
 
 if TYPE_CHECKING:
-    from ...mercadolivre.client import MLClient
+    from ...mercadolivre_client.client import MLClient
 
 READ_ONLY = {
     "readOnlyHint": True,

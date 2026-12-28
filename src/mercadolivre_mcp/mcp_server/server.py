@@ -13,7 +13,7 @@ from ..errors import MLError, ToolInputError
 from .tools.tool import Tool, validate_arguments
 
 if TYPE_CHECKING:
-    from ..mercadolivre.client import MLClient
+    from ..mercadolivre_client.client import MLClient
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 SERVER_NAME = "mercadolivre-mcp"

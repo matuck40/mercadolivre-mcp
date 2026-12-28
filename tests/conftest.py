@@ -9,8 +9,8 @@ import pytest
 from fake_ml import FakeML
 
 from mercadolivre_mcp.config import Config
-from mercadolivre_mcp.mercadolivre.auth import TokenStore
-from mercadolivre_mcp.mercadolivre.client import MLClient
+from mercadolivre_mcp.mercadolivre_client.auth import TokenStore
+from mercadolivre_mcp.mercadolivre_client.client import MLClient
 
 
 @pytest.fixture

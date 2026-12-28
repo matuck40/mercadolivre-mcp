@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import MLError, ToolInputError
-from ...mercadolivre.client import PICTURE_UPLOAD_PATH
+from ...mercadolivre_client.client import PICTURE_UPLOAD_PATH
 from .read import ITEM_ID_PROP, _schema, summarize_item
 from .tool import Tool
 
 if TYPE_CHECKING:
-    from ...mercadolivre.client import MLClient
+    from ...mercadolivre_client.client import MLClient
 
 WRITE = {
     "readOnlyHint": False,

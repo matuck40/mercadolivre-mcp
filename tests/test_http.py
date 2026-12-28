@@ -8,7 +8,7 @@ import pytest
 from fake_ml import FakeML
 
 from mercadolivre_mcp.errors import MLError
-from mercadolivre_mcp.mercadolivre.http import request
+from mercadolivre_mcp.mercadolivre_client.http import request
 
 
 def test_get_parses_json(fake_ml: FakeML) -> None:

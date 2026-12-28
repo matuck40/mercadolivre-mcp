@@ -9,7 +9,7 @@ from fake_ml import FakeML
 
 from mercadolivre_mcp.config import Config
 from mercadolivre_mcp.errors import AuthError, ConfigError
-from mercadolivre_mcp.mercadolivre.auth import (
+from mercadolivre_mcp.mercadolivre_client.auth import (
     TokenStore,
     access_token,
     authorization_url,

@@ -12,8 +12,8 @@ from fake_ml import FakeML
 from mercadolivre_mcp.config import Config
 from mercadolivre_mcp.mcp_server.server import Server
 from mercadolivre_mcp.mcp_server.tools import TOOLS
-from mercadolivre_mcp.mercadolivre.auth import TokenStore
-from mercadolivre_mcp.mercadolivre.client import MLClient
+from mercadolivre_mcp.mercadolivre_client.auth import TokenStore
+from mercadolivre_mcp.mercadolivre_client.client import MLClient
 
 SCENARIOS = sorted(name for name in dir(security_scenarios) if name.startswith("scenario_"))
 
